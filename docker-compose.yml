@@ -1,0 +1,56 @@
+version: '3.8'
+
+services:
+  mongodb:
+    image: mongo:7
+    container_name: smarttask-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: smarttask
+    networks:
+      - smarttask-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build: ./smarttask-backend
+    container_name: smarttask-backend
+    ports:
+      - "8080:8080"
+    environment:
+      QUARKUS_MONGODB_CONNECTION_STRING: mongodb://mongodb:27017
+      QUARKUS_MONGODB_DATABASE: smarttask
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - smarttask-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/q/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build: ./smarttask-frontend
+    container_name: smarttask-frontend
+    ports:
+      - "8081:80"
+    depends_on:
+      - backend
+    networks:
+      - smarttask-network
+
+volumes:
+  mongodb_data:
+
+networks:
+  smarttask-network:
+    driver: bridge
+
